@@ -1,6 +1,11 @@
 # Gateway 运行时配置（Infrastructure 加载，业务代码勿直接读本文件）
 #
-# 客户端只能请求 models 中的 alias（如 fast），不能直接传 gpt-4o-mini。
+# 客户端只能请求 models 中的 alias（如 fast / deepseek-v4-pro），不能直接传上游模型名。
+#
+# 双协议训练目标（本地默认 Fake；配置 DEEPSEEK_API_KEY 后把 models.*.provider
+# 改为 deepseek_responses / deepseek_anthropic 即可打真上游）：
+#   deepseek-v4-pro   → OpenAI Responses API
+#   deepseek-v4-flash → Anthropic Messages API
 
 default_provider: fake
 
@@ -12,6 +17,18 @@ providers:
   fake_backup:
     type: fake
 
+  # 本地模拟「Responses 协议路由」与「Anthropic 协议路由」（无需 Key）
+  fake_responses:
+    type: fake
+
+  fake_anthropic:
+    type: fake
+
+  # 验收重试：前 2 次失败，第 3 次成功（配合 retry.max_attempts=3）
+  fake_flaky:
+    type: fake
+    fail_times: 2
+
   openai:
     type: openai
     base_url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
@@ -19,6 +36,24 @@ providers:
     timeout:
       connect: 5.0
       read: 60.0
+
+  # DeepSeek OpenAI Responses（需 DEEPSEEK_API_KEY）
+  deepseek_responses:
+    type: openai_responses
+    base_url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+    api_key: ${DEEPSEEK_API_KEY:}
+    timeout:
+      connect: 5.0
+      read: 120.0
+
+  # DeepSeek Anthropic Messages（需同一 DEEPSEEK_API_KEY）
+  deepseek_anthropic:
+    type: anthropic_messages
+    base_url: ${DEEPSEEK_ANTHROPIC_BASE_URL:https://api.deepseek.com/anthropic}
+    api_key: ${DEEPSEEK_API_KEY:}
+    timeout:
+      connect: 5.0
+      read: 120.0
 
 models:
   fast:
@@ -29,6 +64,39 @@ models:
     price:
       input: 0.15
       output: 0.60
+
+  deepseek-v4-pro:
+    provider: fake_responses
+    upstream_model: deepseek-v4-pro
+    enabled: true
+    prompt_bundle: default
+    price:
+      input: 0.28
+      output: 0.42
+
+  deepseek-v4-flash:
+    provider: fake_anthropic
+    upstream_model: deepseek-v4-flash
+    enabled: true
+    prompt_bundle: default
+    price:
+      input: 0.14
+      output: 0.28
+
+  # 验收限流：按模型独立 rpm=2
+  rate-limit-demo:
+    provider: fake
+    upstream_model: gpt-4o-mini
+    enabled: true
+    rate_limit:
+      rpm: 2
+      max_concurrent: 10
+
+  # 验收重试
+  retry-demo:
+    provider: fake_flaky
+    upstream_model: gpt-4o-mini
+    enabled: true
 
   disabled-demo:
     provider: fake
@@ -41,12 +109,34 @@ routing:
     - fake
     - fake_backup
 
+  deepseek-v4-pro:
+    - fake_responses
+
+  deepseek-v4-flash:
+    - fake_anthropic
+
+  rate-limit-demo:
+    - fake
+
+  retry-demo:
+    - fake_flaky
+
 prompt:
   default_bundle: default
   bundles:
     default:
       system: "You are Mini LLM Gateway assistant."
       business: "Be concise. Prefer structured answers when asked for JSON."
+  templates:
+    summarize:
+      default_version: v2
+      versions:
+        v1:
+          system: "Summarize briefly."
+          user: "Text: {{text}}"
+        v2:
+          system: "Summarize in one sentence. Language: {{lang}}."
+          user: "Content:\n{{text}}"
 
 retry:
   max_attempts: 3

@@ -19,9 +19,10 @@ from app.core.config import load_gateway_config
 from app.gateway.orchestrator import LLMGateway
 from app.health.checker import HealthChecker
 from app.prompt.bundle import PromptBundleRegistry
+from app.prompt.templates import PromptTemplateRegistry
 from app.providers.factory import aclose_providers, create_providers
 from app.resilience.circuit_breaker import create_circuit_breaker
-from app.resilience.rate_limiter import create_rate_limiter
+from app.resilience.rate_limiter import create_rate_limiter_from_gateway
 from app.routing.router import ModelRouter
 from app.usage.tracker import UsageTracker
 
@@ -32,8 +33,9 @@ async def lifespan(app: FastAPI):
     providers = create_providers(config)
     router = ModelRouter.from_config(config)
     prompts = PromptBundleRegistry.from_config(config)
+    prompt_templates = PromptTemplateRegistry.from_config(config)
     auth = ApiKeyAuthenticator(config.auth)
-    rate_limiter = create_rate_limiter(config.rate_limit)
+    rate_limiter = create_rate_limiter_from_gateway(config)
     circuit_breaker = create_circuit_breaker(config.circuit_breaker)
     audit_repo = (
         AuditRepository(config.audit.sqlite_path) if config.audit.enabled else NoopAuditRepository()
@@ -44,6 +46,7 @@ async def lifespan(app: FastAPI):
     app.state.providers = providers
     app.state.router = router
     app.state.prompts = prompts
+    app.state.prompt_templates = prompt_templates
     app.state.auth = auth
     app.state.rate_limiter = rate_limiter
     app.state.circuit_breaker = circuit_breaker
@@ -63,6 +66,7 @@ async def lifespan(app: FastAPI):
         retry=config.retry,
         fallback=config.fallback,
         prompts=prompts,
+        prompt_templates=prompt_templates,
         rate_limiter=rate_limiter,
         circuit_breaker=circuit_breaker,
         usage_tracker=usage_tracker,

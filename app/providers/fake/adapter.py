@@ -11,6 +11,7 @@ import json
 import uuid
 from collections.abc import AsyncIterator
 
+from app.core.exceptions import ProviderError
 from app.core.types import TokenUsage
 from app.providers.base import (
     ProviderRequest,
@@ -23,19 +24,18 @@ class FakeProvider:
     """
     确定性 Fake 实现。
 
-    为什么单独一层 Adapter：
-    Gateway 编排策略（重试/降级）与「如何生成回复」必须分离，
-    否则后续接入真实 OpenAI 时会被迫改 Gateway。
+    fail_times：前 N 次调用抛可重试错误，用于验收重试链路。
     """
 
-    def __init__(self, name: str = "fake") -> None:
+    def __init__(self, name: str = "fake", *, fail_times: int = 0) -> None:
         self.name = name
+        self._remaining_failures = max(0, fail_times)
 
     async def chat(self, request: ProviderRequest) -> ProviderResponse:
+        self._maybe_fail()
         last_user = _last_user_content(request.messages)
         content = _build_content(last_user, request.response_format)
 
-        # 粗略估算，仅用于打通 usage 字段；真实计费在后续 Phase。
         prompt_tokens = max(1, sum(len(m.content) for m in request.messages) // 4)
         completion_tokens = max(1, len(content) // 4)
 
@@ -53,12 +53,8 @@ class FakeProvider:
         )
 
     async def stream(self, request: ProviderRequest) -> AsyncIterator[ProviderStreamChunk]:
-        """
-        Phase 1 提供最小流式实现，便于协议完整；
-        API/Gateway 在 Phase 5 前默认不走此路径。
-        """
+        # chat() 内统一处理 fail_times，避免重复扣减
         response = await self.chat(request)
-        # 按字符切片，模拟上游分片到达。
         for ch in response.content:
             yield ProviderStreamChunk(
                 id=response.id,
@@ -67,7 +63,6 @@ class FakeProvider:
                 finish_reason=None,
                 provider=self.name,
             )
-            # 让出事件循环，避免整段同步占满；不做真实 sleep，保持测试速度。
             await asyncio.sleep(0)
         yield ProviderStreamChunk(
             id=response.id,
@@ -76,6 +71,14 @@ class FakeProvider:
             finish_reason="stop",
             provider=self.name,
         )
+
+    def _maybe_fail(self) -> None:
+        if self._remaining_failures > 0:
+            self._remaining_failures -= 1
+            raise ProviderError(
+                f"fake provider intentional failure ({self.name})",
+                code="provider_upstream_error",
+            )
 
 
 def _last_user_content(messages: list) -> str:
@@ -99,7 +102,6 @@ def _build_content(last_user: str, response_format: dict | None) -> str:
 
     if fmt == "json_schema":
         schema = (response_format.get("json_schema") or {}).get("schema") or {}
-        # 按 schema 尽量填最小合法对象；未知结构回退通用 JSON。
         if schema.get("type") == "object":
             props = schema.get("properties") or {}
             required = schema.get("required") or list(props.keys())

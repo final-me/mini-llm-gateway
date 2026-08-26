@@ -5,9 +5,9 @@ OpenAI Chat Completions 兼容 Schema。
 职责：描述 HTTP 请求/响应形状；不做业务编排。
 """
 
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class ChatMessageSchema(BaseModel):
@@ -37,14 +37,23 @@ class ResponseFormatSchema(BaseModel):
 
 class ChatCompletionRequest(BaseModel):
     model: str
-    messages: list[ChatMessageSchema] = Field(min_length=1)
+    messages: list[ChatMessageSchema] = Field(default_factory=list)
     stream: bool = False
     temperature: float | None = Field(default=None, ge=0, le=2)
     max_tokens: int | None = Field(default=None, gt=0)
     response_format: ResponseFormatSchema | None = None
+    # 版本化模板引用，如 summarize@v1；与 messages 并存（模板在前）
+    prompt_ref: str | None = None
+    prompt_variables: dict[str, str] | None = None
 
     # 兼容 OpenAI SDK 可能附带的其它字段，避免因未知字段直接 422。
     model_config = {"extra": "allow"}
+
+    @model_validator(mode="after")
+    def _require_messages_or_prompt(self) -> Self:
+        if not self.messages and not self.prompt_ref:
+            raise ValueError("either messages or prompt_ref is required")
+        return self
 
 
 class ChatCompletionMessage(BaseModel):

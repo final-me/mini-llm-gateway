@@ -19,6 +19,7 @@ from app.gateway.context import GatewayContext
 from app.gateway.result import GatewayChatResult, GatewayStreamChunk
 from app.prompt.bundle import PromptBundleRegistry
 from app.prompt.injector import inject_prompt_bundle
+from app.prompt.templates import PromptTemplateRegistry
 from app.providers.base import LLMProvider, ProviderRequest
 from app.resilience.circuit_breaker import CircuitBreaker, NoopCircuitBreaker
 from app.resilience.errors import is_fallback_eligible, is_retryable
@@ -48,6 +49,7 @@ class LLMGateway:
         fallback: FallbackConfig | None = None,
         retry_executor: RetryExecutor | None = None,
         prompts: PromptBundleRegistry | None = None,
+        prompt_templates: PromptTemplateRegistry | None = None,
         rate_limiter: RateLimiter | None = None,
         circuit_breaker: CircuitBreaker | None = None,
         usage_tracker: UsageTracker | None = None,
@@ -58,6 +60,7 @@ class LLMGateway:
         self._retry = retry or RetryConfig()
         self._retry_executor = retry_executor or RetryExecutor(self._retry)
         self._prompts = prompts
+        self._prompt_templates = prompt_templates
         self._rate_limiter = rate_limiter or NoopRateLimiter()
         self._breaker = circuit_breaker or NoopCircuitBreaker()
         self._usage = usage_tracker
@@ -70,9 +73,12 @@ class LLMGateway:
         temperature: float | None = None,
         max_tokens: int | None = None,
         response_format: dict | None = None,
+        prompt_ref: str | None = None,
+        prompt_variables: dict[str, str] | None = None,
         context: GatewayContext | None = None,
     ) -> GatewayChatResult:
-        limit_key = (context.caller_fingerprint if context else None) or "anonymous"
+        # 按模型独立限流（验收要求）
+        limit_key = model
         await self._rate_limiter.acquire(limit_key)
         started = time.perf_counter()
         try:
@@ -82,6 +88,8 @@ class LLMGateway:
                 temperature=temperature,
                 max_tokens=max_tokens,
                 response_format=response_format,
+                prompt_ref=prompt_ref,
+                prompt_variables=prompt_variables,
                 context=context,
             )
             if self._usage is not None and context is not None:
@@ -103,7 +111,6 @@ class LLMGateway:
                 )
             raise
         finally:
-            # 无论成功/失败/取消都必须释放并发槽。
             await self._rate_limiter.release(limit_key)
 
     async def _chat_unlocked(
@@ -114,11 +121,18 @@ class LLMGateway:
         temperature: float | None,
         max_tokens: int | None,
         response_format: dict | None,
+        prompt_ref: str | None,
+        prompt_variables: dict[str, str] | None,
         context: GatewayContext | None,
     ) -> GatewayChatResult:
         _ = context
         decision, candidates = self._resolve_candidates(model)
-        messages = self._apply_prompt_bundle(decision, messages)
+        messages = self._apply_prompts(
+            decision,
+            messages,
+            prompt_ref=prompt_ref,
+            prompt_variables=prompt_variables,
+        )
         total_retries = 0
         last_error: BaseException | None = None
         primary = candidates[0]
@@ -157,7 +171,6 @@ class LLMGateway:
                 except Exception:
                     self._breaker.record_failure(pname)
                     raise
-                # 结构化失败不记熔断，避免把「格式偶发错误」当成上游宕机。
                 validate_structured_content(response.content, response_format)
                 self._breaker.record_success(pname)
                 return response
@@ -203,9 +216,11 @@ class LLMGateway:
         messages: list[ChatMessage],
         temperature: float | None = None,
         max_tokens: int | None = None,
+        prompt_ref: str | None = None,
+        prompt_variables: dict[str, str] | None = None,
         context: GatewayContext | None = None,
     ) -> AsyncIterator[GatewayStreamChunk]:
-        limit_key = (context.caller_fingerprint if context else None) or "anonymous"
+        limit_key = model
         await self._rate_limiter.acquire(limit_key)
         started = time.perf_counter()
         completion_chars = 0
@@ -218,6 +233,8 @@ class LLMGateway:
                 messages=messages,
                 temperature=temperature,
                 max_tokens=max_tokens,
+                prompt_ref=prompt_ref,
+                prompt_variables=prompt_variables,
                 context=context,
             ):
                 if chunk.delta:
@@ -261,10 +278,17 @@ class LLMGateway:
         messages: list[ChatMessage],
         temperature: float | None,
         max_tokens: int | None,
+        prompt_ref: str | None,
+        prompt_variables: dict[str, str] | None,
         context: GatewayContext | None,
     ) -> AsyncIterator[GatewayStreamChunk]:
         decision, candidates = self._resolve_candidates(model)
-        messages = self._apply_prompt_bundle(decision, messages)
+        messages = self._apply_prompts(
+            decision,
+            messages,
+            prompt_ref=prompt_ref,
+            prompt_variables=prompt_variables,
+        )
         primary = candidates[0]
         last_error: BaseException | None = None
         started = time.perf_counter()
@@ -380,6 +404,34 @@ class LLMGateway:
                 code="routing_error",
             )
         return decision, candidates
+
+    def _apply_prompts(
+        self,
+        decision: RouteDecision,
+        messages: list[ChatMessage],
+        *,
+        prompt_ref: str | None,
+        prompt_variables: dict[str, str] | None,
+    ) -> list[ChatMessage]:
+        """prompt_ref 优先于 bundle。"""
+        if prompt_ref:
+            if self._prompt_templates is None:
+                raise ProviderError(
+                    "prompt templates not configured",
+                    code="prompt_template_not_found",
+                )
+            rendered = self._prompt_templates.build_messages(
+                prompt_ref,
+                variables=prompt_variables,
+                extra_messages=messages,
+            )
+            logger.info(
+                "prompt template applied alias=%s ref=%s",
+                decision.alias,
+                prompt_ref,
+            )
+            return rendered
+        return self._apply_prompt_bundle(decision, messages)
 
     def _apply_prompt_bundle(
         self,

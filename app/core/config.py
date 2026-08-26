@@ -27,10 +27,12 @@ class TimeoutConfig(BaseModel):
 
 
 class ProviderConfig(BaseModel):
-    type: Literal["fake", "openai"]
+    type: Literal["fake", "openai", "openai_responses", "anthropic_messages"]
     base_url: str | None = None
     api_key: str | None = None
     timeout: TimeoutConfig = Field(default_factory=TimeoutConfig)
+    # 仅 fake：前 N 次 chat/stream 抛可重试错误，用于验收重试
+    fail_times: int = 0
 
 
 class ModelPriceConfig(BaseModel):
@@ -38,6 +40,13 @@ class ModelPriceConfig(BaseModel):
 
     input: float = 0.0
     output: float = 0.0
+
+
+class ModelRateLimitConfig(BaseModel):
+    """单模型限流覆盖；未配置时使用全局 rate_limit。"""
+
+    rpm: int | None = None
+    max_concurrent: int | None = None
 
 
 class ModelConfig(BaseModel):
@@ -53,6 +62,7 @@ class ModelConfig(BaseModel):
     price: ModelPriceConfig = Field(default_factory=ModelPriceConfig)
     # 可选：引用 prompts.bundles 中的名称
     prompt_bundle: str | None = None
+    rate_limit: ModelRateLimitConfig | None = None
 
 
 class PromptBundleConfig(BaseModel):
@@ -62,15 +72,31 @@ class PromptBundleConfig(BaseModel):
     business: str = ""
 
 
+class PromptTemplateVersionConfig(BaseModel):
+    """单个模板版本：支持 {{var}} 占位。"""
+
+    system: str = ""
+    user: str = ""
+
+
+class PromptTemplateConfig(BaseModel):
+    """具名模板及其版本集合。"""
+
+    default_version: str | None = None
+    versions: dict[str, PromptTemplateVersionConfig] = Field(default_factory=dict)
+
+
 class PromptConfig(BaseModel):
     """
     Prompt 总配置。
 
     default_bundle：未在 model 上指定 prompt_bundle 时使用。
+    templates：版本化模板（prompt_ref=name@version）。
     """
 
     default_bundle: str | None = None
     bundles: dict[str, PromptBundleConfig] = Field(default_factory=dict)
+    templates: dict[str, PromptTemplateConfig] = Field(default_factory=dict)
 
 
 class RetryBackoffConfig(BaseModel):

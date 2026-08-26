@@ -61,6 +61,27 @@ async def test_rate_limit_rpm() -> None:
 
 
 @pytest.mark.asyncio
+async def test_rate_limit_per_model_independent() -> None:
+    """不同 model key 互不影响；单 model 可独立收紧 rpm。"""
+    limiter = InMemoryRateLimiter(
+        RateLimitConfig(enabled=True, rpm=100, max_concurrent=10),
+        per_key={
+            "rate-limit-demo": RateLimitConfig(enabled=True, rpm=2, max_concurrent=10),
+        },
+    )
+    await limiter.acquire("rate-limit-demo")
+    await limiter.release("rate-limit-demo")
+    await limiter.acquire("rate-limit-demo")
+    await limiter.release("rate-limit-demo")
+    with pytest.raises(RateLimitExceededError):
+        await limiter.acquire("rate-limit-demo")
+
+    # 其它模型仍可用全局配额
+    await limiter.acquire("deepseek-v4-pro")
+    await limiter.release("deepseek-v4-pro")
+
+
+@pytest.mark.asyncio
 async def test_rate_limit_concurrent() -> None:
     limiter = InMemoryRateLimiter(RateLimitConfig(enabled=True, rpm=100, max_concurrent=1))
     await limiter.acquire("u1")

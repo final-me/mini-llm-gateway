@@ -8,7 +8,7 @@ Chat Completions 路由。
 import time
 import uuid
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 
 from app.api.schemas.openai import (
@@ -30,6 +30,8 @@ from app.core.types import ChatMessage
 from app.gateway.context import GatewayContext
 from app.gateway.orchestrator import LLMGateway
 from app.prompt.bundle import PromptBundleNotFoundError
+from app.prompt.render import PromptRenderError
+from app.prompt.templates import PromptTemplateNotFoundError
 from app.streaming.handler import stream_chat_sse
 
 router = APIRouter(prefix="/v1", tags=["chat"])
@@ -53,6 +55,7 @@ def _get_auth(request: Request) -> ApiKeyAuthenticator:
 async def create_chat_completion(
     body: ChatCompletionRequest,
     request: Request,
+    response: Response,
     authorization: str | None = Header(default=None),
 ):
     gateway = _get_gateway(request)
@@ -71,6 +74,7 @@ async def create_chat_completion(
         request_id=f"req-{uuid.uuid4().hex[:12]}",
         caller_fingerprint=caller,
     )
+    response.headers["X-Request-Id"] = context.request_id
 
     if body.stream:
         if body.response_format and body.response_format.type not in (
@@ -92,6 +96,8 @@ async def create_chat_completion(
             messages=messages,
             temperature=body.temperature,
             max_tokens=body.max_tokens,
+            prompt_ref=body.prompt_ref,
+            prompt_variables=body.prompt_variables,
             context=context,
         )
         return StreamingResponse(
@@ -115,6 +121,8 @@ async def create_chat_completion(
             temperature=body.temperature,
             max_tokens=body.max_tokens,
             response_format=response_format,
+            prompt_ref=body.prompt_ref,
+            prompt_variables=body.prompt_variables,
             context=context,
         )
     except ModelNotAllowedError as exc:
@@ -122,7 +130,11 @@ async def create_chat_completion(
             status_code=404,
             detail={"message": exc.message, "type": exc.code, "code": exc.code},
         ) from exc
-    except PromptBundleNotFoundError as exc:
+    except (
+        PromptBundleNotFoundError,
+        PromptTemplateNotFoundError,
+        PromptRenderError,
+    ) as exc:
         raise HTTPException(
             status_code=400,
             detail={"message": exc.message, "type": exc.code, "code": exc.code},

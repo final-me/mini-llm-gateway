@@ -37,6 +37,8 @@ async def stream_chat_sse(
     temperature: float | None,
     max_tokens: int | None,
     context: GatewayContext,
+    prompt_ref: str | None = None,
+    prompt_variables: dict[str, str] | None = None,
 ) -> AsyncIterator[str]:
     """
     产出 SSE 字符串帧。
@@ -51,6 +53,8 @@ async def stream_chat_sse(
             messages=messages,
             temperature=temperature,
             max_tokens=max_tokens,
+            prompt_ref=prompt_ref,
+            prompt_variables=prompt_variables,
             context=context,
         ):
             if await request.is_disconnected():

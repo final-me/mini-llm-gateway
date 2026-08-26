@@ -22,10 +22,23 @@ def test_create_fake_from_config() -> None:
 
 def test_create_providers_only_required() -> None:
     config = load_gateway_config(Path("config/gateway.yaml"))
-    assert collect_required_provider_names(config) == {"fake", "fake_backup"}
+    assert collect_required_provider_names(config) == {
+        "fake",
+        "fake_backup",
+        "fake_responses",
+        "fake_anthropic",
+        "fake_flaky",
+    }
     providers = create_providers(config)
-    assert set(providers) == {"fake", "fake_backup"}
+    assert set(providers) == {
+        "fake",
+        "fake_backup",
+        "fake_responses",
+        "fake_anthropic",
+        "fake_flaky",
+    }
     assert isinstance(providers["fake"], FakeProvider)
+    assert isinstance(providers["fake_responses"], FakeProvider)
 
 
 def test_create_openai_without_key_fails() -> None:
