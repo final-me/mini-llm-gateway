@@ -33,14 +33,14 @@ async def test_gateway_injects_prompt_bundle() -> None:
     config = load_gateway_config(Path("config/gateway.yaml"))
     capture = CaptureProvider()
     gateway = LLMGateway(
-        providers={"fake": capture, "fake_backup": CaptureProvider()},
+        providers={"fake": capture},
         router=ModelRouter.from_config(config),
         prompts=PromptBundleRegistry.from_config(config),
         fallback=config.fallback,
         retry=config.retry,
     )
     await gateway.chat(
-        model="fast",
+        model="deepseek-v4-pro",
         messages=[ChatMessage(role="user", content="Hello")],
     )
     assert capture.last_messages[0].role == "system"

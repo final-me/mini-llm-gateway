@@ -2,14 +2,14 @@
 
 兼容 [OpenAI Chat Completions](https://platform.openai.com/docs/api-reference/chat) 的轻量 LLM 网关。
 
-客户端统一调用 `POST /v1/chat/completions`；网关按 `model` 路由到不同上游协议适配器，屏蔽鉴权、请求体与返回格式差异。
+客户端统一调用 `POST /v1/chat/completions`；网关按 **model 别名** 路由到不同上游协议适配器，并把 `upstream_model` 传给真实模型。
 
-训练目标双模型映射（本地默认 Fake，可切 DeepSeek 真上游）：
+训练目标双协议映射（本地默认 Fake，可切 DeepSeek 真上游）：
 
-| 客户端 model | 上游协议 | Provider type |
-|---|---|---|
-| `deepseek-v4-pro` | OpenAI **Responses** API | `openai_responses` |
-| `deepseek-v4-flash` | Anthropic **Messages** API | `anthropic_messages` |
+| 客户端 alias | 上游协议 | 底层模型 | Provider type |
+|---|---|---|---|
+| `deepseek-v4-pro` | OpenAI **Chat Completions** `POST /chat/completions` | `deepseek-v4-pro` | `openai` |
+| `deepseek-v4-flash` | Anthropic **Messages** `POST /v1/messages` | `deepseek-v4-flash` | `anthropic` |
 
 ## Features
 
@@ -66,7 +66,7 @@ Authorization: Bearer sk-test
 
 ### 3. curl 示例
 
-双模型（本地 Fake 协议路由）：
+双模型（本地 Fake）：
 
 ```bash
 curl -s http://127.0.0.1:8000/v1/chat/completions \
@@ -138,15 +138,23 @@ print(client.chat.completions.create(
 ```yaml
 models:
   deepseek-v4-pro:
-    provider: deepseek_responses   # openai_responses → /v1/responses
+    provider: openai       # Chat Completions 协议 → /chat/completions
+    upstream_model: deepseek-v4-pro
   deepseek-v4-flash:
-    provider: deepseek_anthropic   # anthropic_messages → /v1/messages
+    provider: anthropic    # Messages 协议 → /v1/messages
+    upstream_model: deepseek-v4-flash
+
+routing:
+  deepseek-v4-pro:
+    - openai
+  deepseek-v4-flash:
+    - anthropic
 ```
 
-对应 base_url：
+对应上游（同一 DeepSeek Key）：
 
-- Responses：`https://api.deepseek.com`
-- Anthropic：`https://api.deepseek.com/anthropic`
+- `openai`：`POST https://api.deepseek.com/chat/completions`（`Authorization: Bearer`）
+- `anthropic`：`POST https://api.deepseek.com/anthropic/v1/messages`（`x-api-key` + `anthropic-version`）
 
 ## Configuration
 
@@ -155,10 +163,9 @@ models:
 
 | 变量 | 说明 |
 |---|---|
-| `DEEPSEEK_API_KEY` | DeepSeek API Key（Responses / Anthropic 共用） |
-| `DEEPSEEK_BASE_URL` | Responses base，默认 `https://api.deepseek.com` |
-| `DEEPSEEK_ANTHROPIC_BASE_URL` | Anthropic base，默认 `https://api.deepseek.com/anthropic` |
-| `OPENAI_API_KEY` | 旧版 Chat Completions provider |
+| `DEEPSEEK_API_KEY` | DeepSeek API Key（两套协议共用） |
+| `DEEPSEEK_BASE_URL` | Chat Completions base，默认 `https://api.deepseek.com` |
+| `DEEPSEEK_ANTHROPIC_BASE_URL` | Messages base，默认 `https://api.deepseek.com/anthropic` |
 | `GATEWAY_CONFIG` | 配置路径，默认 `config/gateway.yaml` |
 
 生成 API Key 哈希：
@@ -184,8 +191,6 @@ ruff format --check app tests
 
 ## Project Layout
 
-更细的分层、时序图、双协议对照、错误码与 FAQ：见 [`ARCHITECTURE.md`](ARCHITECTURE.md)。
-
 ```text
 app/
   api/                 # HTTP 路由与 Schema
@@ -196,7 +201,6 @@ app/
   resilience/          # 限流 / 熔断 / 重试 / Fallback
   providers/
     openai/            # Chat Completions
-    openai_responses/  # Responses API
     anthropic/         # Messages API
     fake/              # 本地 Fake
   usage/ audit/ auth/ core/

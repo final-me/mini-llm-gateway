@@ -9,7 +9,7 @@ OpenAI 请求/响应转换器。
 from typing import Any
 
 from app.core.exceptions import ProviderError
-from app.core.types import ChatMessage, TokenUsage
+from app.core.types import TokenUsage
 from app.providers.base import ProviderRequest, ProviderResponse, ProviderStreamChunk
 
 
@@ -116,8 +116,3 @@ def from_openai_stream_payload(
         finish_reason=str(finish_reason) if finish_reason else None,
         provider=provider_name,
     )
-
-
-def messages_from_dicts(raw: list[dict[str, Any]]) -> list[ChatMessage]:
-    """测试辅助：dict 列表 → ChatMessage。"""
-    return [ChatMessage(role=m["role"], content=m["content"]) for m in raw]

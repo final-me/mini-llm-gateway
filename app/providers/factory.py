@@ -13,7 +13,6 @@ from app.providers.anthropic.adapter import AnthropicMessagesProvider
 from app.providers.base import LLMProvider
 from app.providers.fake.adapter import FakeProvider
 from app.providers.openai.adapter import OpenAIProvider
-from app.providers.openai_responses.adapter import OpenAIResponsesProvider
 
 
 def create_provider_from_config(
@@ -30,9 +29,7 @@ def create_provider_from_config(
         return FakeProvider(name=name, fail_times=config.fail_times)
     if config.type == "openai":
         return OpenAIProvider(name=name, config=config)
-    if config.type == "openai_responses":
-        return OpenAIResponsesProvider(name=name, config=config)
-    if config.type == "anthropic_messages":
+    if config.type == "anthropic":
         return AnthropicMessagesProvider(name=name, config=config)
     raise ProviderError(
         f"unsupported provider type: {config.type}",

@@ -1,11 +1,8 @@
-# Gateway 运行时配置（Infrastructure 加载，业务代码勿直接读本文件）
+# 客户端只传 alias。本地走 fake；配 DEEPSEEK_API_KEY 后把 models.*.provider
+# 改成 openai / anthropic 即可打 DeepSeek。
 #
-# 客户端只能请求 models 中的 alias（如 fast / deepseek-v4-pro），不能直接传上游模型名。
-#
-# 双协议训练目标（本地默认 Fake；配置 DEEPSEEK_API_KEY 后把 models.*.provider
-# 改为 deepseek_responses / deepseek_anthropic 即可打真上游）：
-#   deepseek-v4-pro   → OpenAI Responses API
-#   deepseek-v4-flash → Anthropic Messages API
+#   deepseek-v4-pro   → Chat Completions  POST /chat/completions
+#   deepseek-v4-flash → Anthropic Messages POST /v1/messages
 
 default_provider: fake
 
@@ -13,42 +10,20 @@ providers:
   fake:
     type: fake
 
-  # 第二个 fake，用于本地验证 Fallback（无需 OpenAI Key）
-  fake_backup:
-    type: fake
-
-  # 本地模拟「Responses 协议路由」与「Anthropic 协议路由」（无需 Key）
-  fake_responses:
-    type: fake
-
-  fake_anthropic:
-    type: fake
-
-  # 验收重试：前 2 次失败，第 3 次成功（配合 retry.max_attempts=3）
   fake_flaky:
     type: fake
     fail_times: 2
 
   openai:
     type: openai
-    base_url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
-    api_key: ${OPENAI_API_KEY:}
-    timeout:
-      connect: 5.0
-      read: 60.0
-
-  # DeepSeek OpenAI Responses（需 DEEPSEEK_API_KEY）
-  deepseek_responses:
-    type: openai_responses
     base_url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
     api_key: ${DEEPSEEK_API_KEY:}
     timeout:
       connect: 5.0
       read: 120.0
 
-  # DeepSeek Anthropic Messages（需同一 DEEPSEEK_API_KEY）
-  deepseek_anthropic:
-    type: anthropic_messages
+  anthropic:
+    type: anthropic
     base_url: ${DEEPSEEK_ANTHROPIC_BASE_URL:https://api.deepseek.com/anthropic}
     api_key: ${DEEPSEEK_API_KEY:}
     timeout:
@@ -56,70 +31,40 @@ providers:
       read: 120.0
 
 models:
-  fast:
-    provider: fake
-    upstream_model: gpt-4o-mini
-    enabled: true
-    prompt_bundle: default
-    price:
-      input: 0.15
-      output: 0.60
-
   deepseek-v4-pro:
-    provider: fake_responses
+    provider: fake
     upstream_model: deepseek-v4-pro
-    enabled: true
-    prompt_bundle: default
     price:
       input: 0.28
       output: 0.42
 
   deepseek-v4-flash:
-    provider: fake_anthropic
+    provider: fake
     upstream_model: deepseek-v4-flash
-    enabled: true
-    prompt_bundle: default
     price:
       input: 0.14
       output: 0.28
 
-  # 验收限流：按模型独立 rpm=2
+  retry-demo:
+    provider: fake_flaky
+    upstream_model: deepseek-v4-pro
+
   rate-limit-demo:
     provider: fake
-    upstream_model: gpt-4o-mini
-    enabled: true
+    upstream_model: deepseek-v4-flash
     rate_limit:
       rpm: 2
       max_concurrent: 10
 
-  # 验收重试
-  retry-demo:
-    provider: fake_flaky
-    upstream_model: gpt-4o-mini
-    enabled: true
-
-  disabled-demo:
-    provider: fake
-    upstream_model: gpt-4o-mini
-    enabled: false
-
 routing:
-  # Phase 4：按顺序尝试；前者失败且可 Fallback 时切到后者
-  fast:
-    - fake
-    - fake_backup
-
   deepseek-v4-pro:
-    - fake_responses
-
-  deepseek-v4-flash:
-    - fake_anthropic
-
-  rate-limit-demo:
     - fake
-
+  deepseek-v4-flash:
+    - fake
   retry-demo:
     - fake_flaky
+  rate-limit-demo:
+    - fake
 
 prompt:
   default_bundle: default
@@ -149,7 +94,6 @@ fallback:
   enabled: true
 
 auth:
-  # 本地默认开启；测试 Key 明文为 sk-test（配置中只存 SHA-256）
   enabled: true
   keys:
     - name: local-test
@@ -161,7 +105,6 @@ rate_limit:
   max_concurrent: 20
 
 circuit_breaker:
-  # 进程内状态；多副本不共享（见 README）
   enabled: true
   failure_threshold: 5
   recovery_timeout_seconds: 30

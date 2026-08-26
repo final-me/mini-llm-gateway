@@ -102,12 +102,6 @@ class NoopRateLimiter:
         return None
 
 
-def create_rate_limiter(config: RateLimitConfig) -> RateLimiter:
-    if not config.enabled:
-        return NoopRateLimiter()
-    return InMemoryRateLimiter(config)
-
-
 def create_rate_limiter_from_gateway(config: GatewayConfig) -> RateLimiter:
     """全局限流 + 按模型覆盖。"""
     if not config.rate_limit.enabled:

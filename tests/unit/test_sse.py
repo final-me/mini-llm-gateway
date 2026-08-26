@@ -8,7 +8,7 @@ def test_chunk_to_openai_sse() -> None:
     frame = chunk_to_openai_sse(
         GatewayStreamChunk(
             id="chatcmpl-1",
-            model="fast",
+            model="deepseek-v4-pro",
             delta="Hi",
             provider="fake",
             role="assistant",
@@ -17,7 +17,7 @@ def test_chunk_to_openai_sse() -> None:
     )
     assert frame.startswith("data: ")
     assert '"content": "Hi"' in frame or '"content":"Hi"' in frame
-    assert '"model": "fast"' in frame or '"model":"fast"' in frame
+    assert '"model": "deepseek-v4-pro"' in frame or '"model":"deepseek-v4-pro"' in frame
     assert frame.endswith("\n\n")
 
 

@@ -16,18 +16,6 @@ class GatewayError(Exception):
         self.code = code
 
 
-class StreamingNotSupportedError(GatewayError):
-    """
-    Phase 1 尚未实现流式。
-
-    不放在 API 层硬编码字符串：
-    业务能力边界由 Gateway/Domain 表达，API 只负责映射 HTTP 状态码。
-    """
-
-    def __init__(self, message: str = "streaming is not supported yet") -> None:
-        super().__init__(message, code="streaming_not_supported")
-
-
 class ModelNotAllowedError(GatewayError):
     """
     模型不在白名单或已禁用。

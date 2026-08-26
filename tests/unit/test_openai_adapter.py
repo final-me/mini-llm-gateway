@@ -119,3 +119,55 @@ async def test_openai_missing_api_key() -> None:
             ),
         )
     assert exc.value.code == "provider_config_error"
+
+
+@pytest.mark.asyncio
+async def test_deepseek_openai_hits_chat_completions() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert str(request.url) == "https://api.deepseek.com/chat/completions"
+        assert request.headers["Authorization"] == "Bearer sk-deepseek"
+        body = json.loads(request.content.decode())
+        assert body["model"] == "deepseek-v4-pro"
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-ds",
+                "model": "deepseek-v4-pro",
+                "choices": [
+                    {
+                        "message": {"role": "assistant", "content": "pong"},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": 2,
+                    "completion_tokens": 1,
+                    "total_tokens": 3,
+                },
+            },
+        )
+
+    transport = httpx.MockTransport(handler)
+    client = httpx.AsyncClient(transport=transport)
+    provider = OpenAIProvider(
+        name="deepseek_openai",
+        config=ProviderConfig(
+            type="openai",
+            base_url="https://api.deepseek.com",
+            api_key="sk-deepseek",
+            timeout=TimeoutConfig(connect=1.0, read=2.0),
+        ),
+        client=client,
+    )
+    try:
+        result = await provider.chat(
+            ProviderRequest(
+                model="deepseek-v4-pro",
+                messages=[ChatMessage(role="user", content="ping")],
+            )
+        )
+    finally:
+        await provider.aclose()
+
+    assert result.content == "pong"
+    assert result.model == "deepseek-v4-pro"

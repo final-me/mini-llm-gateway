@@ -48,7 +48,6 @@ async def test_structured_retry_then_success() -> None:
     gateway = LLMGateway(
         providers={
             "fake": provider,
-            "fake_backup": SometimesBadJsonProvider("fake_backup", bad_times=0),
         },
         router=ModelRouter.from_config(config),
         fallback=FallbackConfig(enabled=False),
@@ -61,7 +60,7 @@ async def test_structured_retry_then_success() -> None:
         ),
     )
     result = await gateway.chat(
-        model="fast",
+        model="deepseek-v4-pro",
         messages=[ChatMessage(role="user", content="hi")],
         response_format={"type": "json_object"},
     )

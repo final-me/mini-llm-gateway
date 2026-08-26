@@ -29,11 +29,11 @@ async def test_audit_repository_roundtrip(tmp_path: Path) -> None:
 
     result = GatewayChatResult(
         id="chatcmpl-1",
-        model="fast",
+        model="deepseek-v4-pro",
         content="hi",
         usage=TokenUsage(prompt_tokens=10, completion_tokens=5, total_tokens=15),
         provider="fake",
-        upstream_model="gpt-4o-mini",
+        upstream_model="deepseek-v4-pro",
         retry_count=1,
         fallback_count=0,
         ttft_ms=12.5,
@@ -48,7 +48,7 @@ async def test_audit_repository_roundtrip(tmp_path: Path) -> None:
     latest = repo.latest_sync()
     assert latest is not None
     assert latest.request_id == "req-1"
-    assert latest.model == "fast"
+    assert latest.model == "deepseek-v4-pro"
     assert latest.prompt_tokens == 10
     assert latest.total_cost > 0
     # 确认未写入 prompt 字段（表结构本身就没有）

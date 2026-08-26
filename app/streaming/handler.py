@@ -22,7 +22,6 @@ from app.core.exceptions import StreamInterruptedError
 from app.core.types import ChatMessage
 from app.gateway.context import GatewayContext
 from app.gateway.orchestrator import LLMGateway
-from app.gateway.result import GatewayStreamChunk
 from app.streaming.sse import chunk_to_openai_sse, format_sse_done
 
 logger = logging.getLogger(__name__)
@@ -80,8 +79,3 @@ async def stream_chat_sse(
         # 正常完成、客户端断开或异常退出：确保补 [DONE]，避免 SDK 挂起。
         if not sent_done:
             yield format_sse_done()
-
-
-def is_effective_text_chunk(chunk: GatewayStreamChunk) -> bool:
-    """是否算「首段有效文本」。"""
-    return bool(chunk.delta)

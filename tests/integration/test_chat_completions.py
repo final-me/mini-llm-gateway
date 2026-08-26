@@ -16,7 +16,7 @@ def test_chat_completions_ok() -> None:
             "/v1/chat/completions",
             headers=AUTH_HEADERS,
             json={
-                "model": "fast",
+                "model": "deepseek-v4-pro",
                 "messages": [{"role": "user", "content": "Hello"}],
                 "stream": False,
             },
@@ -24,7 +24,7 @@ def test_chat_completions_ok() -> None:
     assert response.status_code == 200
     data = response.json()
     assert data["object"] == "chat.completion"
-    assert data["model"] == "fast"
+    assert data["model"] == "deepseek-v4-pro"
     assert data["choices"][0]["message"]["content"] == "fake-response:Hello"
     assert data["provider"] == "fake"
 
@@ -34,7 +34,7 @@ def test_chat_completions_unauthorized() -> None:
         response = client.post(
             "/v1/chat/completions",
             json={
-                "model": "fast",
+                "model": "deepseek-v4-pro",
                 "messages": [{"role": "user", "content": "Hello"}],
             },
         )
@@ -48,7 +48,7 @@ def test_chat_completions_stream_ok() -> None:
             "/v1/chat/completions",
             headers=AUTH_HEADERS,
             json={
-                "model": "fast",
+                "model": "deepseek-v4-pro",
                 "messages": [{"role": "user", "content": "Hello"}],
                 "stream": True,
             },
@@ -93,7 +93,7 @@ def test_chat_completions_json_object() -> None:
             "/v1/chat/completions",
             headers=AUTH_HEADERS,
             json={
-                "model": "fast",
+                "model": "deepseek-v4-pro",
                 "messages": [{"role": "user", "content": "Hello"}],
                 "response_format": {"type": "json_object"},
             },
@@ -111,7 +111,7 @@ def test_chat_completions_structured_with_stream_rejected() -> None:
             "/v1/chat/completions",
             headers=AUTH_HEADERS,
             json={
-                "model": "fast",
+                "model": "deepseek-v4-pro",
                 "messages": [{"role": "user", "content": "Hello"}],
                 "stream": True,
                 "response_format": {"type": "json_object"},
@@ -127,7 +127,7 @@ def test_chat_completions_writes_audit() -> None:
             "/v1/chat/completions",
             headers=AUTH_HEADERS,
             json={
-                "model": "fast",
+                "model": "deepseek-v4-pro",
                 "messages": [{"role": "user", "content": "AuditMe"}],
             },
         )
@@ -137,5 +137,5 @@ def test_chat_completions_writes_audit() -> None:
         assert repo.count_sync() >= 1
         latest = repo.latest_sync()
         assert latest is not None
-        assert latest.model == "fast"
+        assert latest.model == "deepseek-v4-pro"
         assert latest.status == "success"

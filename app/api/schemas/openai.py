@@ -82,14 +82,3 @@ class ChatCompletionResponse(BaseModel):
     usage: ChatCompletionUsage
     # 非 OpenAI 标准字段，便于调试；客户端可忽略。
     provider: str | None = None
-
-
-class ErrorDetail(BaseModel):
-    message: str
-    type: str
-    code: str | None = None
-    param: Any | None = None
-
-
-class ErrorResponse(BaseModel):
-    error: ErrorDetail

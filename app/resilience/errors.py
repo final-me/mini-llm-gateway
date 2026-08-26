@@ -30,7 +30,6 @@ NON_RETRYABLE_CODES = frozenset(
         "provider_client_error",  # 4xx（不含 429）
         "provider_bad_response",
         "model_not_allowed",
-        "streaming_not_supported",
         "routing_error",
     }
 )

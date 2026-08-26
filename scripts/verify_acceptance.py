@@ -53,11 +53,8 @@ def main() -> int:
     failures = 0
 
     with TestClient(app) as client:
-        # 1) 双模型非流式（Fake 路由模拟 Responses / Anthropic）
-        for model, provider in (
-            ("deepseek-v4-pro", "fake_responses"),
-            ("deepseek-v4-flash", "fake_anthropic"),
-        ):
+        # 1) 双模型非流式（本地 Fake）
+        for model in ("deepseek-v4-pro", "deepseek-v4-flash"):
             r = client.post(
                 "/v1/chat/completions",
                 headers=AUTH,
@@ -71,11 +68,11 @@ def main() -> int:
                 failures += 1
             else:
                 data = r.json()
-                if data.get("provider") != provider:
+                if data.get("provider") != "fake":
                     _fail(f"dual-model {model}", f"provider={data.get('provider')}")
                     failures += 1
                 else:
-                    _ok(f"dual-model {model}", f"provider={provider}")
+                    _ok(f"dual-model {model}", "provider=fake")
 
         # 2) 流式 SSE
         r = client.post(

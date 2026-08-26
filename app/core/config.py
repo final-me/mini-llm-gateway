@@ -27,7 +27,7 @@ class TimeoutConfig(BaseModel):
 
 
 class ProviderConfig(BaseModel):
-    type: Literal["fake", "openai", "openai_responses", "anthropic_messages"]
+    type: Literal["fake", "openai", "anthropic"]
     base_url: str | None = None
     api_key: str | None = None
     timeout: TimeoutConfig = Field(default_factory=TimeoutConfig)
@@ -53,7 +53,7 @@ class ModelConfig(BaseModel):
     """
     模型别名配置。
 
-    客户端只能请求 alias（如 fast），不能直接打上游模型名。
+    客户端只能请求 alias（如 deepseek-v4-pro），不能直接打上游模型名。
     """
 
     provider: str
