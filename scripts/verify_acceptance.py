@@ -54,7 +54,7 @@ def main() -> int:
 
     with TestClient(app) as client:
         # 1) 双模型非流式（本地 Fake）
-        for model in ("deepseek-v4-pro", "deepseek-v4-flash"):
+        for model in ("openai-model", "anthropic-model"):
             r = client.post(
                 "/v1/chat/completions",
                 headers=AUTH,
@@ -79,7 +79,7 @@ def main() -> int:
             "/v1/chat/completions",
             headers=AUTH,
             json={
-                "model": "deepseek-v4-pro",
+                "model": "openai-model",
                 "messages": [{"role": "user", "content": "stream-me"}],
                 "stream": True,
             },
@@ -98,7 +98,7 @@ def main() -> int:
             "/v1/chat/completions",
             headers=AUTH,
             json={
-                "model": "deepseek-v4-flash",
+                "model": "anthropic-model",
                 "messages": [{"role": "user", "content": "need-json"}],
                 "response_format": {"type": "json_object"},
             },
@@ -125,7 +125,7 @@ def main() -> int:
             "/v1/chat/completions",
             headers=AUTH,
             json={
-                "model": "deepseek-v4-pro",
+                "model": "openai-model",
                 "prompt_ref": "summarize@v2",
                 "prompt_variables": {"lang": "zh", "text": "acceptance text"},
             },
@@ -141,7 +141,7 @@ def main() -> int:
             "/v1/chat/completions",
             headers=AUTH,
             json={
-                "model": "deepseek-v4-pro",
+                "model": "openai-model",
                 "messages": [{"role": "user", "content": "observe-me"}],
             },
         )
@@ -212,7 +212,7 @@ def main() -> int:
                     "/v1/chat/completions",
                     headers=AUTH,
                     json={
-                        "model": "deepseek-v4-flash",
+                        "model": "anthropic-model",
                         "messages": [{"role": "user", "content": "still-ok"}],
                     },
                 )

@@ -6,10 +6,10 @@
 
 训练目标双协议映射（本地默认 Fake，可切 DeepSeek 真上游）：
 
-| 客户端 alias | 上游协议 | 底层模型 | Provider type |
-|---|---|---|---|
-| `deepseek-v4-pro` | OpenAI **Chat Completions** `POST /chat/completions` | `deepseek-v4-pro` | `openai` |
-| `deepseek-v4-flash` | Anthropic **Messages** `POST /v1/messages` | `deepseek-v4-flash` | `anthropic` |
+| 客户端 alias | 含义 | 上游协议 |
+|---|---|---|
+| `openai-model` | OpenAI 兼容对话 | Chat Completions `POST /chat/completions` |
+| `anthropic-model` | Anthropic 兼容对话 | Messages `POST /v1/messages` |
 
 ## Features
 
@@ -72,12 +72,12 @@ Authorization: Bearer sk-test
 curl -s http://127.0.0.1:8000/v1/chat/completions \
   -H "Authorization: Bearer sk-test" \
   -H "Content-Type: application/json" \
-  -d '{"model":"deepseek-v4-pro","messages":[{"role":"user","content":"Hello"}]}'
+  -d '{"model":"openai-model","messages":[{"role":"user","content":"Hello"}]}'
 
 curl -s http://127.0.0.1:8000/v1/chat/completions \
   -H "Authorization: Bearer sk-test" \
   -H "Content-Type: application/json" \
-  -d '{"model":"deepseek-v4-flash","messages":[{"role":"user","content":"Hello"}]}'
+  -d '{"model":"anthropic-model","messages":[{"role":"user","content":"Hello"}]}'
 ```
 
 流式：
@@ -86,7 +86,7 @@ curl -s http://127.0.0.1:8000/v1/chat/completions \
 curl -N http://127.0.0.1:8000/v1/chat/completions \
   -H "Authorization: Bearer sk-test" \
   -H "Content-Type: application/json" \
-  -d '{"model":"deepseek-v4-pro","messages":[{"role":"user","content":"Hi"}],"stream":true}'
+  -d '{"model":"openai-model","messages":[{"role":"user","content":"Hi"}],"stream":true}'
 ```
 
 结构化输出：
@@ -95,7 +95,7 @@ curl -N http://127.0.0.1:8000/v1/chat/completions \
 curl -s http://127.0.0.1:8000/v1/chat/completions \
   -H "Authorization: Bearer sk-test" \
   -H "Content-Type: application/json" \
-  -d '{"model":"deepseek-v4-flash","messages":[{"role":"user","content":"ping"}],"response_format":{"type":"json_object"}}'
+  -d '{"model":"anthropic-model","messages":[{"role":"user","content":"ping"}],"response_format":{"type":"json_object"}}'
 ```
 
 提示词版本引用：
@@ -104,7 +104,7 @@ curl -s http://127.0.0.1:8000/v1/chat/completions \
 curl -s http://127.0.0.1:8000/v1/chat/completions \
   -H "Authorization: Bearer sk-test" \
   -H "Content-Type: application/json" \
-  -d '{"model":"deepseek-v4-pro","prompt_ref":"summarize@v2","prompt_variables":{"lang":"zh","text":"hello world"}}'
+  -d '{"model":"openai-model","prompt_ref":"summarize@v2","prompt_variables":{"lang":"zh","text":"hello world"}}'
 ```
 
 Windows `curl.exe` 注意转义 JSON 引号，或把 body 放到文件里用 `-d @body.json`。
@@ -125,7 +125,7 @@ from openai import OpenAI
 
 client = OpenAI(api_key="sk-test", base_url="http://127.0.0.1:8000/v1")
 print(client.chat.completions.create(
-    model="deepseek-v4-pro",
+    model="openai-model",
     messages=[{"role": "user", "content": "Hello"}],
 ))
 ```
@@ -137,17 +137,17 @@ print(client.chat.completions.create(
 
 ```yaml
 models:
-  deepseek-v4-pro:
-    provider: openai       # Chat Completions 协议 → /chat/completions
+  openai-model:
+    provider: openai       # Chat Completions → /chat/completions
     upstream_model: deepseek-v4-pro
-  deepseek-v4-flash:
-    provider: anthropic    # Messages 协议 → /v1/messages
+  anthropic-model:
+    provider: anthropic    # Messages → /v1/messages
     upstream_model: deepseek-v4-flash
 
 routing:
-  deepseek-v4-pro:
+  openai-model:
     - openai
-  deepseek-v4-flash:
+  anthropic-model:
     - anthropic
 ```
 

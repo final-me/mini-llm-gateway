@@ -82,16 +82,16 @@ def test_e2e_health(gateway_base_url: str) -> None:
 
 def test_e2e_openai_sdk_chat(openai_client: OpenAI) -> None:
     response = openai_client.chat.completions.create(
-        model="deepseek-v4-pro",
+        model="openai-model",
         messages=[{"role": "user", "content": "Hello"}],
     )
-    assert response.model == "deepseek-v4-pro"
+    assert response.model == "openai-model"
     assert response.choices[0].message.content == "fake-response:Hello"
 
 
 def test_e2e_openai_sdk_stream(openai_client: OpenAI) -> None:
     stream = openai_client.chat.completions.create(
-        model="deepseek-v4-pro",
+        model="openai-model",
         messages=[{"role": "user", "content": "Hello"}],
         stream=True,
     )

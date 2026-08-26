@@ -40,7 +40,7 @@ async def test_gateway_injects_prompt_bundle() -> None:
         retry=config.retry,
     )
     await gateway.chat(
-        model="deepseek-v4-pro",
+        model="openai-model",
         messages=[ChatMessage(role="user", content="Hello")],
     )
     assert capture.last_messages[0].role == "system"

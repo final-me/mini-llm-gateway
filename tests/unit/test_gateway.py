@@ -112,7 +112,7 @@ def _gateway(
 ) -> LLMGateway:
     config = load_gateway_config(Path("config/gateway.yaml"))
     if "fake_backup" in providers:
-        config.routing["deepseek-v4-pro"] = ["fake", "fake_backup"]
+        config.routing["openai-model"] = ["fake", "fake_backup"]
     return LLMGateway(
         providers=providers,
         router=ModelRouter.from_config(config),
@@ -127,7 +127,7 @@ async def test_gateway_retry_same_provider() -> None:
     primary = FlakyProvider("fake", fail_times=2)
     gateway = _gateway({"fake": primary, "fake_backup": FlakyProvider("fake_backup")})
     result = await gateway.chat(
-        model="deepseek-v4-pro",
+        model="openai-model",
         messages=[ChatMessage(role="user", content="Hi")],
     )
     assert result.content == "ok-from-fake"
@@ -141,7 +141,7 @@ async def test_gateway_fallback_to_backup() -> None:
     backup = FlakyProvider("fake_backup", fail_times=0)
     gateway = _gateway({"fake": primary, "fake_backup": backup}, max_attempts=2)
     result = await gateway.chat(
-        model="deepseek-v4-pro",
+        model="openai-model",
         messages=[ChatMessage(role="user", content="Hi")],
     )
     assert result.provider == "fake_backup"
@@ -160,7 +160,7 @@ async def test_gateway_fallback_disabled_does_not_switch() -> None:
     )
     with pytest.raises(ProviderError):
         await gateway.chat(
-            model="deepseek-v4-pro",
+            model="openai-model",
             messages=[ChatMessage(role="user", content="Hi")],
         )
     assert backup.calls == 0
@@ -174,7 +174,7 @@ async def test_stream_fallback_before_first_text() -> None:
     chunks = [
         c
         async for c in gateway.stream(
-            model="deepseek-v4-pro",
+            model="openai-model",
             messages=[ChatMessage(role="user", content="Hi")],
         )
     ]
@@ -191,7 +191,7 @@ async def test_stream_no_fallback_after_first_text() -> None:
     backup = FlakyProvider("fake_backup")
     gateway = _gateway({"fake": primary, "fake_backup": backup}, max_attempts=3)
     gen = gateway.stream(
-        model="deepseek-v4-pro",
+        model="openai-model",
         messages=[ChatMessage(role="user", content="Hi")],
     )
     first = await gen.__anext__()
@@ -212,7 +212,7 @@ async def test_gateway_chat_ok_real_fake() -> None:
         retry_executor=_no_sleep_retry(1),
     )
     result = await gateway.chat(
-        model="deepseek-v4-pro",
+        model="openai-model",
         messages=[ChatMessage(role="user", content="Hi")],
     )
     assert result.content == "fake-response:Hi"

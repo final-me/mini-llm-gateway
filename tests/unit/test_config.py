@@ -18,8 +18,8 @@ def test_load_gateway_config_default_fake() -> None:
     assert "fake" in config.providers
     assert config.providers["openai"].type == "openai"
     assert config.providers["anthropic"].type == "anthropic"
-    assert config.models["deepseek-v4-pro"].upstream_model == "deepseek-v4-pro"
-    assert config.routing["deepseek-v4-pro"] == ["fake"]
+    assert config.models["openai-model"].upstream_model == "deepseek-v4-pro"
+    assert config.routing["openai-model"] == ["fake"]
     assert config.fallback.enabled is True
 
 

@@ -1,8 +1,8 @@
-# 客户端只传 alias。本地走 fake；配 DEEPSEEK_API_KEY 后把 models.*.provider
-# 改成 openai / anthropic 即可打 DeepSeek。
+# 客户端只传 alias，不暴露真实模型名。
+# 本地走 fake；配 DEEPSEEK_API_KEY 后把 models.*.provider 改成 openai / anthropic。
 #
-#   deepseek-v4-pro   → Chat Completions  POST /chat/completions
-#   deepseek-v4-flash → Anthropic Messages POST /v1/messages
+#   openai-model     → Chat Completions  POST /chat/completions
+#   anthropic-model  → Anthropic Messages POST /v1/messages
 
 default_provider: fake
 
@@ -31,14 +31,14 @@ providers:
       read: 120.0
 
 models:
-  deepseek-v4-pro:
+  openai-model:
     provider: fake
     upstream_model: deepseek-v4-pro
     price:
       input: 0.28
       output: 0.42
 
-  deepseek-v4-flash:
+  anthropic-model:
     provider: fake
     upstream_model: deepseek-v4-flash
     price:
@@ -57,9 +57,9 @@ models:
       max_concurrent: 10
 
 routing:
-  deepseek-v4-pro:
+  openai-model:
     - fake
-  deepseek-v4-flash:
+  anthropic-model:
     - fake
   retry-demo:
     - fake_flaky

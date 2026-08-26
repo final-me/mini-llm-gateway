@@ -53,7 +53,7 @@ class ModelConfig(BaseModel):
     """
     模型别名配置。
 
-    客户端只能请求 alias（如 deepseek-v4-pro），不能直接打上游模型名。
+    客户端只能请求 alias（如 openai-model），不能直接打上游模型名。
     """
 
     provider: str

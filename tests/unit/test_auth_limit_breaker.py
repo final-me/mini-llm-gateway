@@ -77,8 +77,8 @@ async def test_rate_limit_per_model_independent() -> None:
         await limiter.acquire("rate-limit-demo")
 
     # 其它模型仍可用全局配额
-    await limiter.acquire("deepseek-v4-pro")
-    await limiter.release("deepseek-v4-pro")
+    await limiter.acquire("openai-model")
+    await limiter.release("openai-model")
 
 
 @pytest.mark.asyncio

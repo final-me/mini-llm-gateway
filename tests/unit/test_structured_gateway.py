@@ -60,7 +60,7 @@ async def test_structured_retry_then_success() -> None:
         ),
     )
     result = await gateway.chat(
-        model="deepseek-v4-pro",
+        model="openai-model",
         messages=[ChatMessage(role="user", content="hi")],
         response_format={"type": "json_object"},
     )

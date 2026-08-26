@@ -29,7 +29,7 @@ async def test_audit_repository_roundtrip(tmp_path: Path) -> None:
 
     result = GatewayChatResult(
         id="chatcmpl-1",
-        model="deepseek-v4-pro",
+        model="openai-model",
         content="hi",
         usage=TokenUsage(prompt_tokens=10, completion_tokens=5, total_tokens=15),
         provider="fake",
@@ -48,7 +48,7 @@ async def test_audit_repository_roundtrip(tmp_path: Path) -> None:
     latest = repo.latest_sync()
     assert latest is not None
     assert latest.request_id == "req-1"
-    assert latest.model == "deepseek-v4-pro"
+    assert latest.model == "openai-model"
     assert latest.prompt_tokens == 10
     assert latest.total_cost > 0
     # 确认未写入 prompt 字段（表结构本身就没有）
