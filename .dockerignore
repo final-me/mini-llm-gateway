@@ -1,0 +1,17 @@
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cursor/
+.git/
+__pycache__/
+*.pyc
+*.pyo
+data/
+*.sqlite3
+*.md
+!README.md
+tests/
+task.txt
+.env
+.env.*

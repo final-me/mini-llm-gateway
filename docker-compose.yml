@@ -1,0 +1,24 @@
+services:
+  gateway:
+    build: .
+    image: mini-llm-gateway:local
+    ports:
+      - "8000:8000"
+    environment:
+      GATEWAY_CONFIG: /app/config/gateway.yaml
+      # 可选：切真实上游
+      # OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      # GATEWAY_DEFAULT_PROVIDER: openai
+    volumes:
+      - ./config:/app/config:ro
+      - gateway-data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/health/live"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  gateway-data:

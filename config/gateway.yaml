@@ -1,0 +1,82 @@
+# Gateway 运行时配置（Infrastructure 加载，业务代码勿直接读本文件）
+#
+# 客户端只能请求 models 中的 alias（如 fast），不能直接传 gpt-4o-mini。
+
+default_provider: fake
+
+providers:
+  fake:
+    type: fake
+
+  # 第二个 fake，用于本地验证 Fallback（无需 OpenAI Key）
+  fake_backup:
+    type: fake
+
+  openai:
+    type: openai
+    base_url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+    api_key: ${OPENAI_API_KEY:}
+    timeout:
+      connect: 5.0
+      read: 60.0
+
+models:
+  fast:
+    provider: fake
+    upstream_model: gpt-4o-mini
+    enabled: true
+    prompt_bundle: default
+    price:
+      input: 0.15
+      output: 0.60
+
+  disabled-demo:
+    provider: fake
+    upstream_model: gpt-4o-mini
+    enabled: false
+
+routing:
+  # Phase 4：按顺序尝试；前者失败且可 Fallback 时切到后者
+  fast:
+    - fake
+    - fake_backup
+
+prompt:
+  default_bundle: default
+  bundles:
+    default:
+      system: "You are Mini LLM Gateway assistant."
+      business: "Be concise. Prefer structured answers when asked for JSON."
+
+retry:
+  max_attempts: 3
+  backoff:
+    type: exponential
+    base: 0.5
+    max: 5
+
+fallback:
+  enabled: true
+
+auth:
+  # 本地默认开启；测试 Key 明文为 sk-test（配置中只存 SHA-256）
+  enabled: true
+  keys:
+    - name: local-test
+      hash: f3abf2a6cc4f00987743db5f544ba345b4899ae31f326d8ee9c4816de153c9e0
+
+rate_limit:
+  enabled: true
+  rpm: 120
+  max_concurrent: 20
+
+circuit_breaker:
+  # 进程内状态；多副本不共享（见 README）
+  enabled: true
+  failure_threshold: 5
+  recovery_timeout_seconds: 30
+  half_open_max_calls: 1
+
+audit:
+  enabled: true
+  sqlite_path: data/audit.sqlite3

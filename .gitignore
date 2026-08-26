@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# uv / tooling
+.uv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# IDE / OS
+.idea/
+.vscode/
+.cursor/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Personal notes (not for public repo)
+ARCHITECTURE.md
+
+# Env & local secrets
+.env
+.env.local
+*.pem
+*.key
+
+# Runtime data
+logs/
+*.log
+*.tmp
+*.db
+*.sqlite
+*.sqlite3
+data/
+
+# Docker
+*.pid
